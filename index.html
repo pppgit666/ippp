@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>內部資料文案生成</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <div class="max-w-lg mx-auto bg-white min-h-screen shadow-md" x-data="formApp()">
+
+    <!-- 標題 -->
+    <div class="bg-blue-600 text-white px-4 py-4 sticky top-0 z-20">
+      <h1 class="text-lg font-bold">內部資料文案生成</h1>
+    </div>
+
+    <!-- 即時總計 -->
+    <div class="bg-blue-50 border-b px-4 py-3 sticky top-[60px] z-10 flex justify-between text-sm font-medium">
+      <div>總宗數：<span class="text-blue-700" x-text="totalCount"></span> 宗</div>
+      <div>總金額：<span class="text-blue-700" x-text="totalAmountText"></span></div>
+    </div>
+
+    <div class="p-4 space-y-5 pb-28">
+
+      <template x-for="(group, gIndex) in groups" :key="group.id">
+        <div class="border border-gray-200 rounded-xl p-4 bg-white shadow-sm">
+          
+          <div class="flex justify-between items-center mb-4">
+            <span class="text-sm font-semibold text-gray-700">案件類型 <span x-text="gIndex + 1"></span></span>
+            <button @click="removeGroup(gIndex)" class="text-red-500 text-sm">刪除</button>
+          </div>
+
+          <!-- 1. 選擇案件類型 -->
+          <div class="mb-4">
+            <label class="block text-sm text-gray-600 mb-1">1. 選擇案件類型</label>
+            <select x-model="group.type" @change="updateAmounts(gIndex)"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm">
+              <option value="">請選擇案件類型</option>
+              <option value="公檢法電詐">公檢法電詐</option>
+              <option value="假客服電詐">假客服電詐</option>
+              <option value="猜猜我是誰">猜猜我是誰</option>
+              <option value="訂貨詐騙">訂貨詐騙</option>
+              <option value="網戀詐騙">網戀詐騙</option>
+              <option value="投資詐騙">投資詐騙</option>
+              <option value="網購詐騙">網購詐騙</option>
+              <option value="門票詐騙">門票詐騙</option>
+              <option value="裸聊勒索">裸聊勒索</option>
+              <option value="釣魚詐騙">釣魚詐騙</option>
+            </select>
+          </div>
+
+          <!-- 2. 選擇宗數 -->
+          <div class="mb-4" x-show="group.type">
+            <label class="block text-sm text-gray-600 mb-1">2. 選擇宗數</label>
+            <div class="flex items-center gap-3">
+              <button @click="changeCount(gIndex, -1)" class="w-10 h-10 rounded-lg bg-gray-200 text-xl font-bold">−</button>
+              <input type="number" x-model.number="group.count" min="1" max="50"
+                     @input="updateAmounts(gIndex)"
+                     class="w-20 text-center border border-gray-300 rounded-lg py-2 text-sm font-medium">
+              <button @click="changeCount(gIndex, 1)" class="w-10 h-10 rounded-lg bg-gray-200 text-xl font-bold">＋</button>
+              <span class="text-sm text-gray-500">宗</span>
+            </div>
+          </div>
+
+          <!-- 3. 各宗金額 + 貨幣 + 備註 -->
+          <div x-show="group.type && group.count > 0" class="space-y-4">
+            <label class="block text-sm text-gray-600 mb-1">3. 輸入各宗金額與備註</label>
+            
+            <template x-for="(item, aIndex) in group.amounts" :key="aIndex">
+              <div class="bg-gray-50 rounded-lg p-3 space-y-2">
+                <div class="text-sm font-medium text-gray-600">第 <span x-text="aIndex + 1"></span> 宗</div>
+                
+                <div class="flex gap-2">
+                  <div class="relative flex-1">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                    <input type="number" x-model.number="item.value"
+                           class="w-full border border-gray-300 rounded-lg pl-7 pr-3 py-2 text-sm"
+                           placeholder="金額（空白視為沒有損失）">
+                  </div>
+                  <select x-model="item.currency" class="w-28 border border-gray-300 rounded-lg px-2 py-2 text-sm">
+                    <option value="澳門元">澳門元</option>
+                    <option value="港幣">港幣</option>
+                    <option value="人民幣">人民幣</option>
+                    <option value="美元">美元</option>
+                    <option value="歐元">歐元</option>
+                  </select>
+                </div>
+
+                <input type="text" x-model="item.note"
+                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                       placeholder="備註（選填）">
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <button @click="addGroup"
+              class="w-full border-2 border-dashed border-blue-400 text-blue-600 rounded-xl py-3.5 text-sm font-medium">
+        ＋ 新增案件類型
+      </button>
+    </div>
+
+    <!-- 底部按鈕 -->
+    <div class="fixed bottom-0 left-0 right-0 max-w-lg mx-auto p-4 bg-white border-t">
+      <button @click="generateText"
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3.5 font-medium">
+        產生標準文案
+      </button>
+    </div>
+
+    <!-- 文案結果 -->
+    <div x-show="showResult" x-cloak 
+         class="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center"
+         @click.self="showResult = false">
+      <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-5 max-h-[80vh] overflow-auto">
+ <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-lg">產生的標準文案</h2>
+          <button @click="showResult = false" class="text-gray-500 text-2xl">×</button>
+        </div>
+        <textarea x-model="resultText" rows="14" class="w-full border rounded-lg p-3 text-sm mb-4" readonly></textarea>
+        <button @click="copyText" class="w-full bg-blue-600 text-white rounded-xl py-3 font-medium">
+          複製文案
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function formApp() {
+      return {
+        groups: [],
+        showResult: false,
+        resultText: '',
+
+        init() {
+          this.addGroup();
+        },
+
+        get totalCount() {
+          return this.groups.reduce((sum, g) => sum + (Number(g.count) || 0), 0);
+        },
+
+        get totalAmountText() {
+          const total = this.groups.reduce((sum, g) => {
+            return sum + g.amounts.reduce((s, item) => s + (Number(item.value) || 0), 0);
+          }, 0);
+          return '$' + total.toLocaleString();
+        },
+
+        // 計算實際總損失金額（有填金額的才計算）
+        get totalLoss() {
+          return this.groups.reduce((sum, g) => {
+            return sum + g.amounts.reduce((s, item) => {
+              return s + (this.hasAmount(item) ? Number(item.value) : 0);
+            }, 0);
+          }, 0);
+        },
+
+        addGroup() {
+          this.groups.push({
+            id: Date.now() + Math.random(),
+            type: '',
+            count: 1,
+            amounts: [{ value: null, currency: '澳門元', note: '' }]
+          });
+        },
+
+        removeGroup(index) {
+          this.groups.splice(index, 1);
+          if (this.groups.length === 0) this.addGroup();
+        },
+
+        changeCount(gIndex, delta) {
+          let newCount = (this.groups[gIndex].count || 1) + delta;
+          if (newCount < 1) newCount = 1;
+          if (newCount > 50) newCount = 50;
+          this.groups[gIndex].count = newCount;
+          this.updateAmounts(gIndex);
+        },
+
+        updateAmounts(gIndex) {
+          const group = this.groups[gIndex];
+          const count = Number(group.count) || 1;
+          const current = group.amounts.length;
+
+          if (count > current) {
+            for (let i = current; i < count; i++) {
+              group.amounts.push({ value: null, currency: '澳門元', note: '' });
+            }
+          } else if (count < current) {
+            group.amounts = group.amounts.slice(0, count);
+          }
+        },
+
+        hasAmount(item) {
+          return item.value !== null && item.value !== '' && !isNaN(item.value) && Number(item.value) > 0;
+        },
+
+        generateText() {
+          let lines = [];
+          let hasData = false;
+
+          this.groups.forEach(g => {
+            if (!g.type || !g.count) return;
+
+            const items = g.amounts;
+            if (items.length === 0) return;
+
+            hasData = true;
+            const count = items.length;
+
+            if (count === 1) {
+              const item = items[0];
+              let line = `【${g.type}】1 宗，`;
+              if (this.hasAmount(item)) {
+                line += `金額 $${Number(item.value).toLocaleString()} ${item.currency}`;
+              } else {
+                line += `沒有損失`;
+              }
+              if (item.note) line += `（${item.note}）`;
+              lines.push(line);
+            } else {
+              const subtotal = items.reduce((s, item) => s + (this.hasAmount(item) ? Number(item.value) : 0), 0);
+              lines.push(`【${g.type}】共 ${count} 宗，金額合計 $${subtotal.toLocaleString()}`);
+              
+              items.forEach((item, i) => {
+                let detail = `　• 第 ${i + 1} 宗：`;
+                if (this.hasAmount(item)) {
+                  detail += `$${Number(item.value).toLocaleString()} ${item.currency}`;
+                } else {
+                  detail += `沒有損失`;
+                }
+                if (item.note) detail += `（${item.note}）`;
+                lines.push(detail);
+              });
+            }
+            lines.push('');
+          });
+
+          if (!hasData) {
+            this.resultText = '請先選擇案件類型並設定宗數。';
+          } else {
+            // 總宗數與總損失金額放在開頭下一行
+            this.resultText = `茲就近期受理之詐騙案件統計如下：\n總計：${this.totalCount} 宗，總損失金額：$${this.totalLoss.toLocaleString()}\n\n${lines.join('\n')}此致`;
+          }
+          this.showResult = true;
+        },
+
+        copyText() {
+          navigator.clipboard.writeText(this.resultText).then(() => {
+            alert('文案已複製到剪貼簿');
+          });
+        }
+      }
+    }
+  </script>
+
+  <style>
+    [x-cloak] { display: none !important; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  </style>
+</body>
+</html>
